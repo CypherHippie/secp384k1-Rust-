@@ -1,0 +1,5 @@
+<secp384k1::field::FieldVal>::mul_impl 1
+<secp384k1::scalar::Scalar>::mul_impl 1
+secp384k1::ct::base_mult_from 4
+secp384k1::modinv::mod_inv 2
+secp384k1::modinv::update_fg 8

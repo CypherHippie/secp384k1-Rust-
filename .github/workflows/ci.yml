@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust workspace
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Independent curve parameter cross-check
+        run: python3 scripts/audit_parameters.py
+      - name: Test workspace
+        run: cargo test --workspace
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets
+      - name: Verify curve parameters
+        run: cargo run --release -p k384 -- verify
+
+  go-reference:
+    name: Go reference
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache-dependency-path: reference-go/go.mod
+      - name: Test reference implementation
+        working-directory: reference-go
+        run: go test ./...
+      - name: Vet reference implementation
+        working-directory: reference-go
+        run: go vet ./...
+      - name: Check generated cross-language vectors
+        shell: bash
+        run: |
+          go -C reference-go run ./cmd/genvectors > /tmp/go_reference.txt
+          cmp /tmp/go_reference.txt tests/vectors/go_reference.txt
+      - name: Verify curve parameters
+        working-directory: reference-go
+        run: go run ./cmd/k384 verify
+
+  lean-proofs:
+    name: Lean proofs and axiom audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: lean
+          use-mathlib-cache: true
+          build: true
+          axiom-audit: true
+          axiom-audit-root: K384
+          axiom-audit-allow: propext,Classical.choice,Quot.sound
+      - name: Print audited theorem dependencies
+        working-directory: lean
+        run: lake env lean Audit.lean

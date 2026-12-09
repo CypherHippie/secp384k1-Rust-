@@ -1,0 +1,12 @@
+[package]
+name = "curvesearch"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Arithmetic for searching for and verifying 384-bit analogues of secp256k1. Research code, not constant time."
+license = "MIT"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"

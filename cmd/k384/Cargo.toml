@@ -1,0 +1,11 @@
+[package]
+name = "k384"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Searches for, derives and verifies parameters of 384-bit analogues of secp256k1."
+license = "MIT"
+publish = false
+
+[dependencies]
+curvesearch = { path = "../../curvesearch" }

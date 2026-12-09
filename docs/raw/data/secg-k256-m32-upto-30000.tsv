@@ -1,0 +1,6 @@
+c	p%4	n<p	nbits	bmin	b7	twist_h	twist_rem_bits	twist_rem_prime	embed>2000
+977	3	true	256	7	true	114286177161	220	true	true
+7913	3	true	256	10	false	7581	244	true	true
+17681	3	false	257	12	false	14319	243	true	true
+20243	1	false	257	5	false	1929	246	false	true
+23747	1	false	257	15	false	3	255	false	true

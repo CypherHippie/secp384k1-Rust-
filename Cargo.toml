@@ -1,0 +1,41 @@
+[workspace]
+members = [".", "curvesearch", "cmd/k384", "ctcheck"]
+resolver = "2"
+
+[package]
+name = "secp384k1"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "A 384-bit analogue of secp256k1 with GLV, safegcd inversion and a BIP340-style Schnorr scheme. Research code, not for real keys."
+license = "MIT"
+publish = false
+
+[features]
+# Exposes internal entry points to the side-channel test tools. Not an API.
+testing-hooks = []
+
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[dev-dependencies]
+curvesearch = { path = "curvesearch" }
+
+[[bench]]
+name = "bench"
+harness = false
+
+# The tests compare against a slow big-integer oracle, so they need
+# optimization, and they keep overflow checks on so that a violated carry
+# bound in the limb code panics instead of wrapping silently.
+[profile.test]
+opt-level = 2
+overflow-checks = true
+debug-assertions = true
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"

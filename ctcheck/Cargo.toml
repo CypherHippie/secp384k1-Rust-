@@ -1,0 +1,11 @@
+[package]
+name = "ctcheck"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Empirical constant-time tests (dudect-style timing and Valgrind memcheck) for secp384k1."
+license = "MIT"
+publish = false
+
+[dependencies]
+secp384k1 = { path = "..", features = ["testing-hooks"] }
