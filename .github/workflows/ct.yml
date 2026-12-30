@@ -66,7 +66,6 @@ jobs:
   timing:
     name: dudect timing (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -75,6 +74,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - name: Run timing tests
+        continue-on-error: true
         shell: bash
         run: |
           cargo run --release -p ctcheck -- timing --samples 50000 | tee ct-timing-${{ matrix.os }}.txt
