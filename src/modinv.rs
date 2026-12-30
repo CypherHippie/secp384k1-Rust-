@@ -109,8 +109,7 @@ fn divsteps62_var(mut eta: i64, f0: u64, g0: u64) -> (i64, Trans) {
 
         // Both f and g are odd here. Pick a multiple w of f that clears as
         // many low bits of g as the remaining budget allows.
-        let w: u64;
-        if eta < 0 {
+        let w = if eta < 0 {
             eta = -eta;
             let nf = g;
             g = f.wrapping_neg();
@@ -126,10 +125,9 @@ fn divsteps62_var(mut eta: i64, f0: u64, g0: u64) -> (i64, Trans) {
             let mask = (!0u64 >> (64 - limit)) & 63;
 
             // f*(f*f - 2) is the inverse of -f modulo 64.
-            w = f
-                .wrapping_mul(g)
+            f.wrapping_mul(g)
                 .wrapping_mul(f.wrapping_mul(f).wrapping_sub(2))
-                & mask;
+                & mask
         } else {
             let limit = i.min(eta + 1);
             let mask = (!0u64 >> (64 - limit)) & 15;
@@ -137,8 +135,8 @@ fn divsteps62_var(mut eta: i64, f0: u64, g0: u64) -> (i64, Trans) {
             // w is the inverse of -f modulo 16.
             let mut ww = f.wrapping_add((f.wrapping_add(1) & 4) << 1);
             ww = ww.wrapping_neg().wrapping_mul(g) & mask;
-            w = ww;
-        }
+            ww
+        };
 
         g = g.wrapping_add(f.wrapping_mul(w));
         q = q.wrapping_add(u.wrapping_mul(w));
