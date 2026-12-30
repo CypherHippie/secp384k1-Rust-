@@ -1,0 +1,259 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+
+\title{A 384-bit Koblitz-Style Curve with Lean-Verified Group Order and GLV Splitting}
+\author{Eduardo Castro Jimenez}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study the elliptic curve \(E:y^2=x^3+7\) over the prime field
+\(\mathbb{F}_p\), where \(p=2^{384}-225114369\). Its group has a 384-bit
+prime order \(n\), and its quadratic twist has order \(3m\). We give a
+reproducible computational selection rule for these parameters and describe
+a Lean 4 proof of the primality of \(p,n\), the exact group order and
+cofactor, the twist order, and embedding degree \(n-1\). We also formalize
+the GLV endomorphism's scalar decomposition, including the reciprocal
+rounding used by the reference implementation: every reduced scalar splits
+into signed components of magnitude below \(2^{192}\). The Lean theorems
+concern the stated algebraic objects and integer split computation; they do
+not constitute a proof of the complete Rust implementation or a
+cryptographic security assessment.
+\end{abstract}
+
+\section{Introduction}
+
+The SEC 2 domain-parameter standard includes Koblitz curves
+\(y^2=x^3+7\) through 256 bits, including the curve used by Bitcoin, but
+does not specify a 384-bit curve of this form \cite{sec2}. At 384 bits,
+SEC 2 specifies secp384r1 instead. This paper records a particular
+384-bit prime-field curve with the same short Weierstrass equation as
+secp256k1. The name ``secp384k1'' is used here as a project working name,
+not as a standards designation.
+
+The construction targets a prime-order group, cofactor one, and the
+efficient endomorphism underlying the Gallant--Lambert--Vanstone (GLV)
+scalar-multiplication method \cite{glv}. It additionally selects a curve
+whose quadratic twist has the smallest possible cofactor for this family.
+The main contribution is a machine-checked proof of the resulting domain
+parameters and of the scalar split used for GLV multiplication. The proofs
+are part of a Lean 4 development using mathlib; the source and build
+instructions are available in the accompanying repository \cite{repo}.
+
+\section{Parameters and selection}
+
+Let
+\[
+  p=2^{384}-225114369,\qquad
+  E:\ y^2=x^3+7\quad\text{over }\mathbb{F}_p.
+\]
+The prime \(p\) satisfies \(p\equiv 7\pmod{12}\), hence
+\(p\equiv 3\pmod 4\) and \(p\equiv 1\pmod 3\). The group order is the
+384-bit prime
+\[
+n=\texttt{0xffffffffffffffff}\allowbreak
+\texttt{ffffffffffffffff}\allowbreak
+\texttt{fffffffffffffffe}\allowbreak
+\texttt{267ad6b9071c1733}\allowbreak
+\texttt{0362ea374cbd1d51}\allowbreak
+\texttt{36432c91592e0c71}.
+\]
+The Lean development fixes \(G=(1,\sqrt{8})\), with the specified square
+root represented by its full hexadecimal value in the repository. The
+complete machine-readable constants, including \(\beta\) and \(\lambda\),
+are recorded there as well.
+
+The parameter search orders primes of the shape \(p=2^{384}-c\) by
+increasing \(c\). It requires \(p\equiv7\pmod{12}\), \(b=7\), a
+384-bit prime order for \(y^2=x^3+7\), and twist order \(3m\) with \(m\)
+prime. The project reports \(c=225114369\) as the first hit in its
+enumerated scan: all odd \(c\) through \(10^8\), followed by all eligible
+\(c\) through \(10^9\). This is a finite computational search result, not
+a theorem about an unbounded search.
+
+For these \(j=0\) curves, complex multiplication reduces order
+computation to the six possible Frobenius traces associated with a
+decomposition \(p=x^2+3y^2\). The search tests the resulting candidate
+orders and identifies the sextic-twist class corresponding to \(b=7\).
+This makes broad parameter scans practical without a point count for
+every candidate. The selected twist cofactor is optimal in the following
+sense.
+
+\begin{proposition}
+For a prime-order curve \(y^2=x^3+b\) over a prime field with
+\(p\equiv1\pmod3\), the order of the quadratic twist is divisible by \(3\).
+\end{proposition}
+
+\begin{proof}
+Write the curve trace as \(t\), so the curve and twist orders are
+\(p+1-t\) and \(p+1+t\). From the CM decomposition
+\(p=x^2+3y^2\), the possible traces are
+\(\pm2x,\pm(x+3y),\pm(x-3y)\). Since \(p\equiv1\pmod3\), \(x\) is
+nonzero modulo \(3\), and each possible trace has square congruent to
+\(1\pmod3\). Thus the product of the curve and twist orders satisfies
+\[
+  (p+1-t)(p+1+t)=(p+1)^2-t^2\equiv 0\pmod3.
+\]
+The curve order is prime and exceeds \(3\), so it is not divisible by
+\(3\). Therefore \(3\) divides the twist order.
+\end{proof}
+
+For the chosen parameters the twist order is \(3m\), with \(m\) a
+383-bit prime according to the repository's recorded PARI/GP computation. The
+Lean theorem establishes the exact order \(3m\); it does not prove that
+\(m\) is prime.
+
+\section{Formal verification of the group order}
+
+The Lean development proves \(p\) prime using a Lucas--Pratt certificate.
+To prove \(n\) prime, it uses the partner curve \(y^2=x^3+5\) over
+\(\mathbb{F}_n\). A checked addition chain exhibits a nonzero point on
+that curve killed by \(p\). Since \(p\) is prime and exceeds
+\(2\sqrt n+1\), the Goldwasser--Kilian criterion implies that \(n\)
+is prime. This route avoids depending on a factorization of \(n-1\)
+for the primality proof.
+
+The main-curve proof uses checked addition chains and a joint count of
+the curve and its twist. Because \(p\equiv3\pmod4\), the twist is
+\(y^2=x^3-7\). The formal character-sum argument proves that the two
+curves together have \(2p+2\) points, and that either curve has at most
+\(2p+1\) points. The Lean development verifies the identity
+\[
+  2p+2=n+3m
+\]
+and constructs a point of order \(n\) on \(E\), as well as a nonzero
+point on the twist killed by \(m\). Lagrange's theorem makes
+\(\#E(\mathbb{F}_p)\) a positive multiple of \(n\). Since
+\(2p+2<3n\), the only possibilities are \(n\) and \(2n\).
+If the latter held, the twist would have \(3m-n\) points. The order of
+the specified nonzero twist point would then divide both \(m\) and
+\(n\), contradicting \(\gcd(m,n)=1\). Hence the curve has exactly
+\(n\) points.
+
+\begin{theorem}
+For the parameters above, Lean proves that \(p\) and \(n\) are prime,
+\(\#E(\mathbb{F}_p)=n\), the specified point \(G\) has order \(n\), and
+the cofactor is one. It also proves that the quadratic twist has order
+\(3m\), where \(2p+2=n+3m\).
+\end{theorem}
+
+\section{Embedding degree}
+
+The embedding degree is the multiplicative order of \(p\) modulo \(n\).
+The formal development includes a complete factorization of \(n-1\)
+and certificates for its prime factors, then verifies the required
+congruences for each factor.
+
+\begin{theorem}
+\[
+  \operatorname{ord}_{n}(p)=n-1.
+\]
+\end{theorem}
+
+Thus the embedding degree attains its largest possible value for a
+prime subgroup order \(n\). This is an algebraic parameter claim; it
+does not by itself establish the security of any protocol using the
+curve.
+
+\section{Endomorphism and scalar decomposition}
+
+Since \(p\equiv1\pmod3\), there is a nontrivial cube root of unity
+\(\beta\in\mathbb{F}_p\). The map
+\[
+  \phi(x,y)=(\beta x,y)
+\]
+preserves \(E\) and induces multiplication by a scalar
+\(\lambda\in\mathbb{Z}/n\mathbb{Z}\) on this prime-order group. The
+repository fixes matched roots \(\beta,\lambda\) and provides their
+full hexadecimal values. The Lean development verifies the corresponding
+cube-root and lattice identities; the repository's parameter verifier
+checks that these selected roots match the action of \(\phi\) on \(G\).
+
+Consider the lattice
+\[
+  L=\{(u,v)\in\mathbb{Z}^2:u+\lambda v\equiv0\pmod n\}.
+\]
+The formalization verifies a basis of \(L\) with determinant \(n\).
+Nearest-integer rounding in this basis yields signed integers
+\(k_1,k_2\) with
+\[
+  k_1+\lambda k_2\equiv k\pmod n,\qquad
+  |k_1|,|k_2|<2^{192}.
+\]
+Consequently, for a point \(P\) and scalar \(k\),
+\[
+  [k]P=[k_1]P+[k_2]\phi(P),
+\]
+which is the algebraic basis for roughly halving the number of
+doubling rounds in a two-dimensional multiplication.
+
+The implementation computes the rounded quotients using fixed
+576-bit reciprocals rather than exact division. The Lean file
+\texttt{SplitReciprocal.lean} models that integer computation using the
+same constants and proves, for every \(0\leq k<n\), that the returned
+signed components reconstruct \(k\) modulo \(n\) and have magnitudes
+below \(2^{192}\). The correspondence between the reference
+implementation's limb-level shift routine and this integer model is
+argued in the repository, not proved by Lean.
+
+\section{Scope and limitations}
+
+The formal results cover the stated curve parameters, group order,
+embedding degree, and integer GLV split. The association of the selected
+\(\beta\) and \(\lambda\) on \(G\) is checked computationally, not proved
+by the Lean development. Separate Lean theorems cover
+selected field and scalar limb operations for a model extracted from
+the Go reference implementation. Those theorems do not directly prove
+the Rust implementation correct; the Rust code is checked by tests and
+cross-implementation comparisons. Nor do the results amount to an
+independent cryptographic audit, a proof of constant-time behavior, or
+a security assessment of the curve or any signature scheme.
+
+\section*{Reproducibility}
+
+The accompanying repository contains the Lean 4.26.0 project, pinned
+mathlib dependency, parameter-generation tools, and PARI/GP checks.
+On 2026-12-30, the Windows validation script passed: 41 Rust library
+tests, 15 curve-search tests, one Rust documentation test, Go tests and
+vet, cross-language vector reproduction, the Rust and Go parameter
+verifiers, and the independent Python parameter audit all succeeded.
+The Lean 4.26.0/mathlib v4.26.0 build completed all 3107 jobs. The
+Lean axiom audit reported only \texttt{propext},
+\texttt{Classical.choice}, and \texttt{Quot.sound} for the main theorems,
+with no \texttt{sorryAx}. Clippy completed with one non-fatal
+\texttt{needless\_late\_init} warning in the modular-inversion code.
+PARI/GP was unavailable and was skipped in this validation run.
+Reproduction commands and the detailed boundary of each verification
+claim are documented in the repository's verification-status page
+\cite{repo}.
+
+\begin{thebibliography}{9}
+
+\bibitem{sec2}
+Standards for Efficient Cryptography Group,
+\emph{SEC 2: Recommended Elliptic Curve Domain Parameters},
+Version 2.0.
+\url{https://www.secg.org/sec2-v2.pdf}.
+
+\bibitem{glv}
+R. P. Gallant, R. J. Lambert, and S. A. Vanstone,
+Faster point multiplication on elliptic curves with efficient
+endomorphisms.
+In \emph{Advances in Cryptology---CRYPTO 2001},
+Lecture Notes in Computer Science, vol. 2139, pp. 190--200, 2001.
+
+\bibitem{repo}
+\emph{secp384k1-Rust project repository},
+\url{https://github.com/CypherHippie/secp384k1-Rust-}.
+
+\end{thebibliography}
+\end{document}

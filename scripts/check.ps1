@@ -66,7 +66,7 @@ finally {
     Pop-Location
 }
 
-if (Get-Command lake -ErrorAction SilentlyContinue) {
+if (Get-Command lake -CommandType Application -ErrorAction SilentlyContinue) {
     Write-Host "`n== Lean proof build and axiom report =="
     Push-Location (Join-Path $Root 'lean')
     try {
@@ -82,7 +82,7 @@ else {
     Write-Host "`n== Lean proofs skipped (lake not installed; GitHub CI runs them) =="
 }
 
-if (Get-Command gp -ErrorAction SilentlyContinue) {
+if (Get-Command gp -CommandType Application -ErrorAction SilentlyContinue) {
     Write-Host "`n== PARI/GP mathematical cross-check =="
     Invoke-Checked 'gp' @('-fq', 'verify.gp')
 }
